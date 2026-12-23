@@ -336,3 +336,15 @@ footer {
     background: #f1f4f8;
   }
 }
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+.pager button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
