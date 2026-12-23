@@ -78,7 +78,10 @@ if (Request.Files.Count > 0) {
               <option value="ARCHIVED_RO" data-es="Solo lectura">Read-only</option>
             </select>
           </label>
-          <span role="status"><b id="count">10</b> <span data-es="registros">records</span></span>
+          <label><span data-es="Buscar">Search</span>
+            <input type="search" id="search" maxlength="60" />
+          </label>
+          <span role="status"><b id="count">71</b> <span data-es="registros">records</span></span>
         </div>
         <div class="table-responsive" tabindex="0" role="region" aria-labelledby="queue-title">
           <table class="table-bordered table-condensed">
@@ -134,8 +137,257 @@ if (Request.Files.Count > 0) {
               <th scope="row">NV-88420</th><td>2026-12-22 00:37</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
               <td><span class="label label-warning">HOLD_CUSTOMS</span></td><td>Pedimento mismatch - ping Rocio</td>
             </tr>
+            <tr>
+              <th scope="row">NV-88411</th><td>2026-12-21 23:31</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9913)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88410</th><td>2026-12-21 23:00</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9912)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88409</th><td>2026-12-21 22:37</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88408</th><td>2026-12-21 22:26</td><td>Houston-East</td><td>M. Delgado</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9911)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88407</th><td>2026-12-21 21:54</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9910)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88406</th><td>2026-12-21 21:20</td><td>Laredo-Yard4</td><td>H. Morales</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9909)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88405</th><td>2026-12-21 20:50</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9908)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88404</th><td>2026-12-21 20:32</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9907)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88403</th><td>2026-12-21 20:16</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9906)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88402</th><td>2026-12-21 19:40</td><td>Laredo-Yard4</td><td>H. Morales</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9905)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88400</th><td>2026-12-21 19:15</td><td>Laredo-Yard4</td><td>H. Morales</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9904)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88399</th><td>2026-12-21 18:50</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9903)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88398</th><td>2026-12-21 18:10</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9902)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88397</th><td>2026-12-21 17:32</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88396</th><td>2026-12-21 17:17</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9901)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88395</th><td>2026-12-21 17:02</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9900)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88394</th><td>2026-12-21 16:47</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9899)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88393</th><td>2026-12-21 16:12</td><td>Laredo-Yard4</td><td>H. Morales</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88392</th><td>2026-12-21 15:43</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9898)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88391</th><td>2026-12-21 15:29</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9897)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88390</th><td>2026-12-21 15:16</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9896)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88389</th><td>2026-12-21 14:45</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>CHEM_BOND</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9895)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88388</th><td>2026-12-21 14:04</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9894)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88387</th><td>2026-12-21 13:29</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9893)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88386</th><td>2026-12-21 12:56</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9892)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88385</th><td>2026-12-21 12:30</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9891)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88384</th><td>2026-12-21 11:54</td><td>Laredo-Yard4</td><td>H. Morales</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9890)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88383</th><td>2026-12-21 11:40</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9889)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88382</th><td>2026-12-21 11:31</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9888)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88381</th><td>2026-12-21 11:22</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9887)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88380</th><td>2026-12-21 10:56</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9886)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88379</th><td>2026-12-21 10:25</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9885)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88378</th><td>2026-12-21 09:45</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9884)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88377</th><td>2026-12-21 09:11</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9883)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88376</th><td>2026-12-21 08:56</td><td>Houston-East</td><td>M. Delgado</td><td>CHEM_BOND</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9882)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88375</th><td>2026-12-21 08:21</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9881)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88374</th><td>2026-12-21 07:46</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9880)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88373</th><td>2026-12-21 07:25</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88372</th><td>2026-12-21 07:04</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>BONDED_COLD</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88371</th><td>2026-12-21 06:33</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9879)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88370</th><td>2026-12-21 06:13</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88369</th><td>2026-12-21 06:00</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9878)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88368</th><td>2026-12-21 05:51</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9877)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88367</th><td>2026-12-21 05:38</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9876)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88366</th><td>2026-12-21 05:05</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9875)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88365</th><td>2026-12-21 04:49</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88364</th><td>2026-12-21 04:31</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9874)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88363</th><td>2026-12-21 03:54</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9873)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88362</th><td>2026-12-21 03:30</td><td>Houston-East</td><td>M. Delgado</td><td>CHEM_BOND</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88361</th><td>2026-12-21 02:55</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88360</th><td>2026-12-21 02:42</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>CHEM_BOND</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88359</th><td>2026-12-21 02:31</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9872)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88358</th><td>2026-12-21 01:57</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9871)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88357</th><td>2026-12-21 01:30</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9870)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88356</th><td>2026-12-21 00:54</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9869)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88355</th><td>2026-12-21 00:30</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9868)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88354</th><td>2026-12-21 00:07</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>BONDED_COLD</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9867)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88353</th><td>2026-12-20 23:56</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9866)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88352</th><td>2026-12-20 23:45</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9865)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88351</th><td>2026-12-20 23:30</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>CHEM_BOND</td>
+              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9864)</td>
+            </tr>
+            <tr>
+              <th scope="row">NV-88350</th><td>2026-12-20 23:18</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
+              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
+            </tr>
             </tbody>
           </table>
+        </div>
+        <div class="pager">
+          <button type="button" id="prev" data-es="Anterior">Previous</button>
+          <span><span data-es="Página">Page</span> <b id="page">1</b> / <b id="pages">1</b></span>
+          <button type="button" id="next" data-es="Siguiente">Next</button>
         </div>
         <p id="empty" hidden data-es="No hay manifiestos para los filtros seleccionados.">No manifests match the selected filters.</p>
       </div>

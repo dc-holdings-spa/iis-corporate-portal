@@ -8,6 +8,11 @@
   const yard = document.getElementById("yard");
   const sync = document.getElementById("sync");
   const batch = document.getElementById("batch");
+  const search = document.getElementById("search");
+  const prev = document.getElementById("prev");
+  const next = document.getElementById("next");
+  const pageSize = 15;
+  let page = 1;
   const languages = document.querySelectorAll(".languages button");
   const labels = document.querySelectorAll("[data-es]");
 
@@ -41,15 +46,35 @@
   }
 
   function filterQueue() {
-    let visible = 0;
-    for (const row of rows) {
-      row.hidden =
-        (yard.value !== "" && yard.value !== row.cells[2].textContent) ||
-        (sync.value !== "" && sync.value !== syncState(row));
-      if (!row.hidden) visible++;
-    }
-    document.getElementById("count").textContent = visible;
-    document.getElementById("empty").hidden = visible !== 0;
+    const text = search.value.trim().toLowerCase();
+    const matching = rows.filter(
+      (row) =>
+        (yard.value === "" || yard.value === row.cells[2].textContent) &&
+        (sync.value === "" || sync.value === syncState(row)) &&
+        (text === "" || row.textContent.toLowerCase().includes(text)),
+    );
+    const pages = Math.max(1, Math.ceil(matching.length / pageSize));
+    page = Math.min(page, pages);
+    const shown = new Set(
+      matching.slice((page - 1) * pageSize, page * pageSize),
+    );
+    for (const row of rows) row.hidden = !shown.has(row);
+    document.getElementById("count").textContent = matching.length;
+    document.getElementById("page").textContent = page;
+    document.getElementById("pages").textContent = pages;
+    document.getElementById("empty").hidden = matching.length !== 0;
+    prev.disabled = page === 1;
+    next.disabled = page === pages;
+  }
+
+  function restart() {
+    page = 1;
+    filterQueue();
+  }
+
+  function turn(step) {
+    page += step;
+    filterQueue();
   }
 
   function showBatch() {
@@ -82,8 +107,11 @@
       localStorage.setItem("nv-language", button.lang);
     });
   }
-  yard.addEventListener("change", filterQueue);
-  sync.addEventListener("change", filterQueue);
+  yard.addEventListener("change", restart);
+  sync.addEventListener("change", restart);
+  search.addEventListener("input", restart);
+  prev.addEventListener("click", () => turn(-1));
+  next.addEventListener("click", () => turn(1));
   batch.addEventListener("change", showBatch);
   window.addEventListener("hashchange", showSection);
 
