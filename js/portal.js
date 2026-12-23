@@ -16,7 +16,6 @@
   const pageSize = 15;
   let page = 1;
   const languages = document.querySelectorAll(".languages button");
-  const labels = document.querySelectorAll("[data-es]");
 
   function showSection() {
     const selected =
@@ -53,7 +52,10 @@
       (row) =>
         (yard.value === "" || yard.value === row.cells[2].textContent) &&
         (sync.value === "" || sync.value === syncState(row)) &&
-        (text === "" || row.textContent.toLowerCase().includes(text)),
+        (text === "" ||
+          Array.from(row.cells).some((cell) =>
+            cell.textContent.toLowerCase().includes(text),
+          )),
     );
     const pages = Math.max(1, Math.ceil(matching.length / pageSize));
     page = Math.min(page, pages);
@@ -64,7 +66,9 @@
     document.getElementById("count").textContent = matching.length;
     document.getElementById("page").textContent = page;
     document.getElementById("pages").textContent = pages;
-    document.getElementById("empty").hidden = matching.length !== 0;
+    document.getElementById("empty").hidden =
+      matching.length !== 0 ||
+      (!rows.length && !!document.querySelector("#view-queue [role=alert]"));
     prev.disabled = page === 1;
     next.disabled = page === pages;
   }
@@ -115,10 +119,36 @@
     }
   }
 
+  if (
+    Array.from(batch.options).some(
+      (option) => option.value === batch.dataset.selected,
+    )
+  ) {
+    batch.value = batch.dataset.selected;
+  }
+  batch.disabled = batch.options.length === 0;
+  if (batch.disabled) {
+    const option = new Option("No pending batches", "");
+    option.dataset.es = "Sin lotes pendientes";
+    batch.add(option);
+  }
+
+  const upload = attachment.form;
+  function busy(active) {
+    upload.setAttribute("aria-busy", String(active));
+    upload.querySelector("button").disabled = active;
+    document.getElementById("uploading").hidden = !active;
+    if (active) result.hidden = true;
+  }
+  upload.addEventListener("submit", () => busy(true));
+  window.addEventListener("pageshow", () => busy(false));
+
+  const labels = document.querySelectorAll("[data-es]");
   for (const label of labels) label.dataset.en = label.textContent;
   for (const button of languages) {
     button.addEventListener("click", () => {
       setLanguage(button.lang);
+      if (attachment.files.length) checkSize();
       localStorage.setItem("nv-language", button.lang);
     });
   }
@@ -131,7 +161,10 @@
   attachment.addEventListener("change", checkSize);
   window.addEventListener("hashchange", showSection);
 
-  if (result.textContent.trim()) history.replaceState(null, "", "#validator");
+  if (result.textContent.trim())
+    history.replaceState(null, "", "Upload.aspx#validator");
+  if (location.search === "?view=rotation")
+    history.replaceState(null, "", "Upload.aspx#rotation");
   showSection();
   filterQueue();
   showBatch();
