@@ -1,4 +1,4 @@
-<%@ Page Language="C#" %>
+﻿<%@ Page Language="C#" %>
 <%@ Import Namespace="System.IO" %>
 <%@ Import Namespace="System.Configuration" %>
 <%
@@ -47,8 +47,8 @@ if (Request.Files.Count > 0) {
       <a href="#rotation" data-es="3. Sellos y LogRotate">3. Stamp &amp; LogRotate Status</a>
     </nav>
     <div class="languages">
-      <button type="button" lang="en" title="English">🇺🇸 EN</button>
-      <button type="button" lang="es" title="Español">🇪🇸 ES</button>
+      <button type="button" lang="en" title="English">EN</button>
+      <button type="button" lang="es" title="Español">ES</button>
     </div>
   </header>
   <aside class="notice">
