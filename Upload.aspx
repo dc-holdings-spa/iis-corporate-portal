@@ -1,31 +1,161 @@
 ﻿<%@ Page Language="C#" %>
-<%@ Import Namespace="System.IO" %>
+<%@ Import Namespace="System.Collections.Generic" %>
 <%@ Import Namespace="System.Configuration" %>
-<%
-string siteName = ConfigurationManager.AppSettings["SITE_NAME"] ?? "Corporate Portal";
-string siteTagline = ConfigurationManager.AppSettings["SITE_TAGLINE"] ?? "Document Portal";
-string footerLabel = ConfigurationManager.AppSettings["FOOTER_LABEL"] ?? "Internal Document Management System v3.2.1";
+<%@ Import Namespace="System.Globalization" %>
+<%@ Import Namespace="System.IO" %>
+<%@ Import Namespace="System.Text.RegularExpressions" %>
+<script runat="server">
+class Manifest
+{
+    public string Id, Yard, Operator, Cargo, Status, Trace;
+    public DateTime Registered;
+}
 
-string msg = "";
-if (Request.Files.Count > 0) {
-    var f = Request.Files[0];
-    if (f == null || string.IsNullOrEmpty(f.FileName) || f.ContentLength == 0) {
-        msg = "<div class='alert alert-error'>&#10008; No file selected or file is empty.</div>";
-    } else {
-        var name = Path.GetFileName(f.FileName);
-        if (name.IndexOfAny(new char[] { '<', '>', ':', '"', '|', '?', '*' }) >= 0) {
-            msg = "<div class='alert alert-error'>&#10008; File name contains invalid characters.</div>";
-        } else {
-            try {
-                var dst = Server.MapPath("~/uploads/" + name);
-                f.SaveAs(dst);
-                msg = "<div class='alert alert-success'>&#10004; Document uploaded successfully: <strong>" + Server.HtmlEncode(name) + "</strong></div>";
-            } catch {
-                msg = "<div class='alert alert-error'>&#10008; Upload failed. Please contact IT support.</div>";
+static readonly DateTime ShiftDay = new DateTime(2026, 12, 22);
+static readonly DateTime LiveFrom = new DateTime(2026, 12, 1);
+const string RotationFile = @"C:\ProgramData\NVLogRotate\public\last-run.txt";
+
+static DateTime OnCurrentShift(DateTime value)
+{
+    if (value < LiveFrom)
+    {
+        return value;
+    }
+    return value.AddDays((DateTime.UtcNow.AddMinutes(-40).Date - ShiftDay).Days);
+}
+
+static List<Manifest> ReadQueue(string path)
+{
+    List<Manifest> queue = new List<Manifest>();
+    try
+    {
+        string[] lines = File.ReadAllLines(path);
+        for (int i = 1; i < lines.Length; i++)
+        {
+            string[] cell = lines[i].Split(';');
+            DateTime registered;
+            if (cell.Length != 8 || !DateTime.TryParseExact(cell[1], "yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out registered))
+            {
+                continue;
             }
+            Manifest row = new Manifest();
+            row.Id = cell[0];
+            row.Registered = OnCurrentShift(registered);
+            row.Yard = cell[2];
+            row.Operator = cell[3];
+            row.Cargo = cell[4];
+            row.Status = cell[5];
+            row.Trace = cell[5] == "CLEARED" ? "Archived -> SRV02 (Cat " + cell[6] + ")" : cell[7];
+            queue.Add(row);
         }
     }
+    catch (IOException)
+    {
+    }
+    catch (UnauthorizedAccessException)
+    {
+    }
+    return queue;
 }
+
+static string LabelFor(string status)
+{
+    switch (status)
+    {
+        case "CLEARED": return "label-success";
+        case "ARCHIVED_RO": return "label-archive";
+        case "ERR_TIMEOUT": return "label-danger";
+        case "PROCESSING": return "label-info";
+        default: return "label-warning";
+    }
+}
+
+static bool ReadRotation(out DateTime finished, out int files)
+{
+    finished = DateTime.MinValue;
+    files = 0;
+    try
+    {
+        string[] part = File.ReadAllText(RotationFile).Trim().Split(';');
+        return part.Length == 2
+            && int.TryParse(part[1], NumberStyles.None, CultureInfo.InvariantCulture, out files)
+            && DateTime.TryParseExact(part[0], "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out finished);
+    }
+    catch (IOException)
+    {
+        return false;
+    }
+    catch (UnauthorizedAccessException)
+    {
+        return false;
+    }
+}
+
+static string BaseName(string sent)
+{
+    string name = sent ?? "";
+    return name.Substring(name.LastIndexOfAny(new char[] { '/', '\\' }) + 1).TrimEnd('.', ' ');
+}
+
+static string Problem(string english, string spanish)
+{
+    return "<div class='alert alert-error'>&#10008; <span data-es='" + spanish + "'>" + english + "</span></div>";
+}
+
+string Receive()
+{
+    HttpPostedFile file = Request.Files[0];
+    string name = BaseName(file.FileName);
+    if (name.Length == 0 || file.ContentLength == 0)
+    {
+        return Problem("No file selected or file is empty.", "No hay archivo seleccionado o está vacío.");
+    }
+    if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny(new char[] { '<', '>', ':', '"', '|', '?', '*' }) >= 0)
+    {
+        return Problem("File name contains invalid characters.", "El nombre del archivo contiene caracteres no válidos.");
+    }
+    if (name.Length > 120)
+    {
+        return Problem("File name is longer than 120 characters.", "El nombre del archivo supera los 120 caracteres.");
+    }
+    if (string.Equals(name, "web.config", StringComparison.OrdinalIgnoreCase))
+    {
+        return Problem("That file name is reserved by the server.", "Ese nombre de archivo está reservado por el servidor.");
+    }
+    try
+    {
+        file.SaveAs(Path.Combine(Server.MapPath("~/uploads"), name));
+    }
+    catch (Exception failure)
+    {
+        System.Diagnostics.Trace.TraceError("NVDocuStream upload: " + failure.GetType().Name);
+        return Problem("Upload failed. Please contact IT support.", "No se pudo guardar el archivo. Contactar a soporte TI.");
+    }
+    string batch = Request.Form["batch"] ?? "";
+    if (!Regex.IsMatch(batch, "^NV-[0-9]{5}\\z"))
+    {
+        batch = "-";
+    }
+    return "<div class='alert alert-success'>&#10004; Document uploaded successfully: <strong>" + Server.HtmlEncode(name) + "</strong><br />"
+        + "<span data-es='Lote'>Batch</span> " + batch + " &middot; "
+        + Math.Max(1, file.ContentLength / 1024).ToString(CultureInfo.InvariantCulture) + " KB &middot; "
+        + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC &middot; "
+        + "<span data-es='Pendiente de validación'>Pending validation</span></div>";
+}
+</script>
+<%
+string siteName = ConfigurationManager.AppSettings["SITE_NAME"] ?? "NVDocuStream";
+string siteTagline = ConfigurationManager.AppSettings["SITE_TAGLINE"] ?? "Shift Portal";
+string footerLabel = ConfigurationManager.AppSettings["FOOTER_LABEL"] ?? "NVDocuStream 2.4.11-hotfix3";
+string msg = Request.Files.Count > 0 ? Receive() : "";
+List<Manifest> queue = ReadQueue(Server.MapPath("~/App_Data/manifests.csv"));
+string shiftDate = OnCurrentShift(ShiftDay).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+DateTime rotated;
+int rotatedFiles;
+bool rotationKnown = ReadRotation(out rotated, out rotatedFiles);
+bool rotationLate = rotationKnown && DateTime.UtcNow - rotated > TimeSpan.FromMinutes(15);
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -34,6 +164,7 @@ if (Request.Files.Count > 0) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="<%= Server.HtmlEncode(footerLabel) %>" />
   <title><%= Server.HtmlEncode(siteName) %> &mdash; <%= Server.HtmlEncode(siteTagline) %></title>
+  <link rel="icon" href="favicon.ico" sizes="32x32" />
   <link rel="stylesheet" href="css/portal.css" />
   <script src="js/portal.js" defer></script>
 </head>
@@ -63,7 +194,7 @@ if (Request.Files.Count > 0) {
     <section class="panel" id="view-queue" aria-labelledby="queue-title">
       <div class="panel-heading">
         <h2 id="queue-title" data-es="Manifiestos aduaneros &mdash; Tacoma / Houston / Laredo">Bonded Manifests &mdash; Tacoma / Houston / Laredo</h2>
-        <span data-es="2026-12-22 &middot; Turno nocturno">2026-12-22 &middot; Night Shift</span>
+        <span><%= shiftDate %> &middot; <span data-es="Turno nocturno">Night Shift</span></span>
       </div>
       <div class="panel-body">
         <div class="filters">
@@ -81,7 +212,7 @@ if (Request.Files.Count > 0) {
           <label><span data-es="Buscar">Search</span>
             <input type="search" id="search" maxlength="60" />
           </label>
-          <span role="status"><b id="count">71</b> <span data-es="registros">records</span></span>
+          <span role="status"><b id="count"><%= queue.Count %></b> <span data-es="registros">records</span></span>
         </div>
         <div class="table-responsive" tabindex="0" role="region" aria-labelledby="queue-title">
           <table class="table-bordered table-condensed">
@@ -97,290 +228,12 @@ if (Request.Files.Count > 0) {
               </tr>
             </thead>
             <tbody>
+            <% foreach (Manifest row in queue) { %>
             <tr>
-              <th scope="row">NV-88412</th><td>2026-12-21 23:48</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9914)</td>
+              <th scope="row"><%= Server.HtmlEncode(row.Id) %></th><td><%= row.Registered.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) %></td><td><%= Server.HtmlEncode(row.Yard) %></td><td><%= Server.HtmlEncode(row.Operator) %></td><td><%= Server.HtmlEncode(row.Cargo) %></td>
+              <td><span class="label <%= LabelFor(row.Status) %>"><%= Server.HtmlEncode(row.Status) %></span></td><td><%= Server.HtmlEncode(row.Trace) %></td>
             </tr>
-            <tr>
-              <th scope="row">NV-88413</th><td>2026-12-21 23:54</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-warning">HOLD_CUSTOMS</span></td><td>Missing seal XML (see INC-4819)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88414</th><td>2026-12-22 00:03</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-info">PROCESSING</span></td><td>Staging batch 88414</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88415</th><td>2026-12-22 00:11</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9915)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88416</th><td>2026-12-22 00:18</td><td>Laredo-Yard4</td><td>H. Morales</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-danger">ERR_TIMEOUT</span></td><td>NVLegacyAPI Scale4 timeout (retry 2/3)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88401</th><td>2021-09-14 11:02</td><td>Meridian-Old1</td><td>svc_nvlegacy_ro</td><td>LEGACY_IMPORT</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Frozen Meridian 2021 cutover record</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88417</th><td>2026-12-22 00:24</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Synced via NVDeploy rev 2026.12b</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88418</th><td>2026-12-22 00:29</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-warning">PENDING_STAMP</span></td><td>Awaiting supervisor XSL validator</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88419</th><td>2026-12-22 00:33</td><td>Houston-East</td><td>M. Delgado</td><td>CHEM_BOND</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9916)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88420</th><td>2026-12-22 00:37</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
-              <td><span class="label label-warning">HOLD_CUSTOMS</span></td><td>Pedimento mismatch - ping Rocio</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88411</th><td>2026-12-21 23:31</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9913)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88410</th><td>2026-12-21 23:00</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9912)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88409</th><td>2026-12-21 22:37</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88408</th><td>2026-12-21 22:26</td><td>Houston-East</td><td>M. Delgado</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9911)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88407</th><td>2026-12-21 21:54</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9910)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88406</th><td>2026-12-21 21:20</td><td>Laredo-Yard4</td><td>H. Morales</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9909)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88405</th><td>2026-12-21 20:50</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9908)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88404</th><td>2026-12-21 20:32</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9907)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88403</th><td>2026-12-21 20:16</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9906)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88402</th><td>2026-12-21 19:40</td><td>Laredo-Yard4</td><td>H. Morales</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9905)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88400</th><td>2026-12-21 19:15</td><td>Laredo-Yard4</td><td>H. Morales</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9904)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88399</th><td>2026-12-21 18:50</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9903)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88398</th><td>2026-12-21 18:10</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9902)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88397</th><td>2026-12-21 17:32</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88396</th><td>2026-12-21 17:17</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9901)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88395</th><td>2026-12-21 17:02</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9900)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88394</th><td>2026-12-21 16:47</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9899)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88393</th><td>2026-12-21 16:12</td><td>Laredo-Yard4</td><td>H. Morales</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88392</th><td>2026-12-21 15:43</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9898)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88391</th><td>2026-12-21 15:29</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9897)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88390</th><td>2026-12-21 15:16</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9896)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88389</th><td>2026-12-21 14:45</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>CHEM_BOND</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9895)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88388</th><td>2026-12-21 14:04</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9894)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88387</th><td>2026-12-21 13:29</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9893)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88386</th><td>2026-12-21 12:56</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9892)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88385</th><td>2026-12-21 12:30</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9891)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88384</th><td>2026-12-21 11:54</td><td>Laredo-Yard4</td><td>H. Morales</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9890)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88383</th><td>2026-12-21 11:40</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9889)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88382</th><td>2026-12-21 11:31</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9888)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88381</th><td>2026-12-21 11:22</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9887)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88380</th><td>2026-12-21 10:56</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9886)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88379</th><td>2026-12-21 10:25</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9885)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88378</th><td>2026-12-21 09:45</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9884)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88377</th><td>2026-12-21 09:11</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9883)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88376</th><td>2026-12-21 08:56</td><td>Houston-East</td><td>M. Delgado</td><td>CHEM_BOND</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9882)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88375</th><td>2026-12-21 08:21</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9881)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88374</th><td>2026-12-21 07:46</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9880)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88373</th><td>2026-12-21 07:25</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88372</th><td>2026-12-21 07:04</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>BONDED_COLD</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88371</th><td>2026-12-21 06:33</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9879)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88370</th><td>2026-12-21 06:13</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88369</th><td>2026-12-21 06:00</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9878)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88368</th><td>2026-12-21 05:51</td><td>Laredo-Yard4</td><td>H. Morales</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9877)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88367</th><td>2026-12-21 05:38</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9876)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88366</th><td>2026-12-21 05:05</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9875)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88365</th><td>2026-12-21 04:49</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88364</th><td>2026-12-21 04:31</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9874)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88363</th><td>2026-12-21 03:54</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9873)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88362</th><td>2026-12-21 03:30</td><td>Houston-East</td><td>M. Delgado</td><td>CHEM_BOND</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88361</th><td>2026-12-21 02:55</td><td>Laredo-Yard4</td><td>H. Morales</td><td>CHEM_BOND</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88360</th><td>2026-12-21 02:42</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>CHEM_BOND</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88359</th><td>2026-12-21 02:31</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9872)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88358</th><td>2026-12-21 01:57</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9871)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88357</th><td>2026-12-21 01:30</td><td>Houston-East</td><td>M. Delgado</td><td>HAZMAT_CL3</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9870)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88356</th><td>2026-12-21 00:54</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9869)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88355</th><td>2026-12-21 00:30</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9868)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88354</th><td>2026-12-21 00:07</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>BONDED_COLD</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9867)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88353</th><td>2026-12-20 23:56</td><td>Houston-East</td><td>M. Delgado</td><td>AUTOPARTS_MX</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9866)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88352</th><td>2026-12-20 23:45</td><td>Laredo-Yard4</td><td>H. Morales</td><td>DRY_FREIGHT</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9865)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88351</th><td>2026-12-20 23:30</td><td>Tacoma-Pier2</td><td>J. Lindqvist</td><td>CHEM_BOND</td>
-              <td><span class="label label-success">CLEARED</span></td><td>Archived -&gt; SRV02 (Cat #9864)</td>
-            </tr>
-            <tr>
-              <th scope="row">NV-88350</th><td>2026-12-20 23:18</td><td>Houston-East</td><td>M. Delgado</td><td>BONDED_COLD</td>
-              <td><span class="label label-archive">ARCHIVED_RO</span></td><td>Closed shift record, read-only</td>
-            </tr>
+            <% } %>
             </tbody>
           </table>
         </div>
@@ -401,12 +254,13 @@ if (Request.Files.Count > 0) {
         <div>
           <div id="result" role="status"><%= msg %></div>
           <div class="well">
-            <label for="batch" data-es="Lote de manifiestos (referencia)">Manifest Batch ID (reference)</label>
-            <select id="batch"></select>
-            <p id="batch-details" aria-live="polite"></p>
             <form method="post" enctype="multipart/form-data">
+              <label for="batch" data-es="Lote de manifiestos (referencia)">Manifest Batch ID (reference)</label>
+              <select name="batch" id="batch"></select>
+              <p id="batch-details" aria-live="polite"></p>
               <label for="attachment" data-es="Transformación o adjunto del agente">Broker Transform / Attachment</label>
-              <input type="file" name="f" id="attachment" />
+              <input type="file" name="f" id="attachment" required />
+              <p id="attachment-limit" data-es="Tamaño máximo: 64 MB">Maximum size: 64 MB</p>
               <button type="submit" class="btn" data-es="Enviar paquete a validación">Stage Package for Validation</button>
             </form>
           </div>
@@ -423,10 +277,17 @@ if (Request.Files.Count > 0) {
         <span data-es="Solo lectura">Read-only</span>
       </div>
       <div class="panel-body diagnostics">
-        <p><strong data-es="Informe de turno">Shift snapshot</strong> &middot; 2026-12-22 00:35:01 UTC</p>
-        <p><span data-es="Tarea programada">Scheduled task</span> &middot; <strong>NVLogRotate</strong> <span class="label label-success">OK</span></p>
-        <pre>[2026-12-22 00:35:01Z] Rotated 14 PdfSharp temp handles
-[2026-12-22 00:35:01Z] NVLogRotate completed</pre>
+        <p><span data-es="Tarea programada">Scheduled task</span> &middot; <strong>NVLogRotate</strong>
+          <% if (!rotationKnown) { %><span class="label label-archive" data-es="SIN REGISTRO">NO RECORD</span>
+          <% } else if (rotationLate) { %><span class="label label-warning" data-es="ATRASADA">LATE</span>
+          <% } else { %><span class="label label-success">OK</span><% } %>
+        </p>
+        <% if (rotationKnown) { %>
+        <p><strong data-es="Última ejecución">Last run</strong> &middot; <%= rotated.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) %> UTC</p>
+        <p><strong data-es="Registros web conservados">Web logs retained</strong> &middot; <%= rotatedFiles %></p>
+        <% } else { %>
+        <p data-es="La tarea aún no publica su primera ejecución en este servidor.">The task has not reported a run on this server yet.</p>
+        <% } %>
       </div>
     </section>
   </main>

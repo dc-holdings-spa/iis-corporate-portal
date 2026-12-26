@@ -9,6 +9,8 @@
   const sync = document.getElementById("sync");
   const batch = document.getElementById("batch");
   const search = document.getElementById("search");
+  const attachment = document.getElementById("attachment");
+  const maxBytes = 64 * 1024 * 1024;
   const prev = document.getElementById("prev");
   const next = document.getElementById("next");
   const pageSize = 15;
@@ -77,22 +79,35 @@
     filterQueue();
   }
 
+  function checkSize() {
+    const file = attachment.files[0];
+    const spanish = document.documentElement.lang === "es";
+    attachment.setCustomValidity(
+      file && file.size > maxBytes
+        ? spanish
+          ? "El archivo supera los 64 MB."
+          : "The file is larger than 64 MB."
+        : "",
+    );
+    attachment.reportValidity();
+  }
+
   function showBatch() {
-    const cells = rows[batch.value].cells;
-    document.getElementById("batch-details").textContent = [2, 4, 5, 6]
-      .map((column) => cells[column].textContent)
-      .join(" · ");
+    const row = rows.find((item) => item.cells[0].textContent === batch.value);
+    document.getElementById("batch-details").textContent = row
+      ? [2, 4, 5, 6].map((column) => row.cells[column].textContent).join(" · ")
+      : "";
   }
 
   const yards = new Set(rows.map((row) => row.cells[2].textContent));
   for (const name of yards) yard.add(new Option(name, name));
 
-  for (const [index, row] of rows.entries()) {
+  for (const row of rows) {
     if (syncState(row) === "pending") {
       batch.add(
         new Option(
           row.cells[0].textContent,
-          index,
+          row.cells[0].textContent,
           false,
           row.cells[5].textContent === "PENDING_STAMP",
         ),
@@ -113,6 +128,7 @@
   prev.addEventListener("click", () => turn(-1));
   next.addEventListener("click", () => turn(1));
   batch.addEventListener("change", showBatch);
+  attachment.addEventListener("change", checkSize);
   window.addEventListener("hashchange", showSection);
 
   if (result.textContent.trim()) history.replaceState(null, "", "#validator");

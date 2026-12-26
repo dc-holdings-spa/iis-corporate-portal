@@ -233,14 +233,18 @@ figcaption {
   width: 220px;
   max-width: 100%;
 }
-#batch-details {
+#batch-details,
+#attachment-limit {
   font-size: 11px;
   color: #49576b;
   margin: 5px 0 14px;
 }
+#attachment-limit {
+  margin-top: 0;
+}
 input[type="file"] {
   display: block;
-  margin: 6px 0 14px;
+  margin: 6px 0 4px;
   max-width: 100%;
 }
 .btn {
