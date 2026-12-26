@@ -24,12 +24,18 @@ static DateTime OnCurrentShift(DateTime value)
     return value.AddDays((DateTime.UtcNow.AddMinutes(-40).Date - ShiftDay).Days);
 }
 
-static List<Manifest> ReadQueue(string path)
+static List<Manifest> ReadQueue(string path, out bool incomplete)
 {
+    incomplete = false;
     List<Manifest> queue = new List<Manifest>();
     try
     {
         string[] lines = File.ReadAllLines(path);
+        if (lines.Length == 0 || lines[0] != "manifest_id;registered_utc;yard;operator;cargo_class;status;catalog_ref;trace")
+        {
+            incomplete = true;
+            return queue;
+        }
         for (int i = 1; i < lines.Length; i++)
         {
             string[] cell = lines[i].Split(';');
@@ -37,6 +43,7 @@ static List<Manifest> ReadQueue(string path)
             if (cell.Length != 8 || !DateTime.TryParseExact(cell[1], "yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out registered))
             {
+                incomplete = true;
                 continue;
             }
             Manifest row = new Manifest();
@@ -52,9 +59,11 @@ static List<Manifest> ReadQueue(string path)
     }
     catch (IOException)
     {
+        incomplete = true;
     }
     catch (UnauthorizedAccessException)
     {
+        incomplete = true;
     }
     return queue;
 }
@@ -138,11 +147,10 @@ string Receive()
     {
         batch = "-";
     }
-    return "<div class='alert alert-success'>&#10004; Document uploaded successfully: <strong>" + Server.HtmlEncode(name) + "</strong><br />"
+    return "<div class='alert alert-success'>&#10004; <span data-es='Documento recibido'>Document uploaded successfully</span> <strong>" + Server.HtmlEncode(name) + "</strong><br />"
         + "<span data-es='Lote'>Batch</span> " + batch + " &middot; "
-        + Math.Max(1, file.ContentLength / 1024).ToString(CultureInfo.InvariantCulture) + " KB &middot; "
-        + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC &middot; "
-        + "<span data-es='Pendiente de validación'>Pending validation</span></div>";
+        + Math.Max(1, (file.ContentLength + 1023L) / 1024).ToString(CultureInfo.InvariantCulture) + " KB &middot; "
+        + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC</div>";
 }
 </script>
 <%
@@ -150,7 +158,8 @@ string siteName = ConfigurationManager.AppSettings["SITE_NAME"] ?? "NVDocuStream
 string siteTagline = ConfigurationManager.AppSettings["SITE_TAGLINE"] ?? "Shift Portal";
 string footerLabel = ConfigurationManager.AppSettings["FOOTER_LABEL"] ?? "NVDocuStream 2.4.11-hotfix3";
 string msg = Request.Files.Count > 0 ? Receive() : "";
-List<Manifest> queue = ReadQueue(Server.MapPath("~/App_Data/manifests.csv"));
+bool incomplete;
+List<Manifest> queue = ReadQueue(Server.MapPath("~/App_Data/manifests.csv"), out incomplete);
 string shiftDate = OnCurrentShift(ShiftDay).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 DateTime rotated;
 int rotatedFiles;
@@ -197,6 +206,9 @@ bool rotationLate = rotationKnown && DateTime.UtcNow - rotated > TimeSpan.FromMi
         <span><%= shiftDate %> &middot; <span data-es="Turno nocturno">Night Shift</span></span>
       </div>
       <div class="panel-body">
+        <% if (incomplete) { %>
+        <div role="alert" class="alert alert-error" data-es="No se pudo leer la cola completa. Volver a cargar la página o contactar con soporte de TI.">The full queue could not be read. Reload the page or contact IT support.</div>
+        <% } %>
         <div class="filters">
           <label><span data-es="Patio">Yard</span>
             <select id="yard"><option value="" data-es="Todos los patios">All yards</option></select>
@@ -256,17 +268,18 @@ bool rotationLate = rotationKnown && DateTime.UtcNow - rotated > TimeSpan.FromMi
           <div class="well">
             <form method="post" enctype="multipart/form-data">
               <label for="batch" data-es="Lote de manifiestos (referencia)">Manifest Batch ID (reference)</label>
-              <select name="batch" id="batch"></select>
+              <select name="batch" id="batch" data-selected="<%= Server.HtmlEncode(Request.Form["batch"]) %>"></select>
               <p id="batch-details" aria-live="polite"></p>
               <label for="attachment" data-es="Transformación o adjunto del agente">Broker Transform / Attachment</label>
               <input type="file" name="f" id="attachment" required />
               <p id="attachment-limit" data-es="Tamaño máximo: 64 MB">Maximum size: 64 MB</p>
-              <button type="submit" class="btn" data-es="Enviar paquete a validación">Stage Package for Validation</button>
+              <button type="submit" class="btn" data-es="Subir documento">Upload Document</button>
+              <span id="uploading" role="status" hidden data-es="Enviando documento…">Uploading document…</span>
             </form>
           </div>
         </div>
         <figure>
-          <figcaption data-es="Último sello validado">Last Validated Rubber Stamp</figcaption>
+          <figcaption data-es="Sello de referencia">Reference Stamp</figcaption>
           <img src="images/customs_stamp_preview.png" width="280" height="120" alt="Laredo Yard 4 &middot; Cleared for transit" />
         </figure>
       </div>
@@ -286,8 +299,9 @@ bool rotationLate = rotationKnown && DateTime.UtcNow - rotated > TimeSpan.FromMi
         <p><strong data-es="Última ejecución">Last run</strong> &middot; <%= rotated.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) %> UTC</p>
         <p><strong data-es="Registros web conservados">Web logs retained</strong> &middot; <%= rotatedFiles %></p>
         <% } else { %>
-        <p data-es="La tarea aún no publica su primera ejecución en este servidor.">The task has not reported a run on this server yet.</p>
+        <p data-es="No se dispone de un informe de ejecución.">No run report is available.</p>
         <% } %>
+        <a href="Upload.aspx?view=rotation#rotation" data-es="Actualizar estado">Refresh status</a>
       </div>
     </section>
   </main>
